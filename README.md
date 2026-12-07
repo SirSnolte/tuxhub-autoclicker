@@ -97,11 +97,22 @@ tuxhub-autoclicker click -i 50 -m double -n 200
 tuxhub-autoclicker record "Open inventory"        # Ctrl+C ends the recording
 tuxhub-autoclicker play "Open inventory" -r 10 -s 1.5
 tuxhub-autoclicker macros
+tuxhub-autoclicker backup export ~/autoclicker-backup  # save to a new folder
+tuxhub-autoclicker backup import ~/autoclicker-backup  # restore from it
 ```
 
-These commands run on their own, without the service. Ctrl+C stops clicking
+The commands except `backup` run on their own, without the service. Ctrl+C stops clicking
 and playback immediately. Macros are stored as JSON in
 `~/.local/share/tuxhub-autoclicker/macros/`.
+
+### Backup
+
+tuxhub 0.15.0 and newer include the Autoclicker in their backups. The `backup`
+commands above do the same without tuxhub and use the service if it runs.
+Add `--groups settings` or `--groups macros` to save or restore only that
+part; the rest stays as it is. Restoring the macros replaces all of them.
+The folder has to be accessible only to you (mode 0700), which is how
+`export` creates it.
 
 ## Building
 

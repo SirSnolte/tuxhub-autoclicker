@@ -6,7 +6,7 @@
 use evdev::KeyCode;
 use serde::{Deserialize, Serialize};
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -202,8 +202,17 @@ impl Store {
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
             .ok_or_else(|| io::Error::other("HOME is not set"))?;
         let dir = base.join("tuxhub-autoclicker/macros");
+        let old = Self::old_dir(&dir);
+        if !dir.exists() && old.exists() {
+            // A restore was cut off between its two renames.
+            std::fs::rename(old, &dir)?;
+        }
         std::fs::create_dir_all(&dir)?;
         Ok(Self { dir })
+    }
+
+    fn old_dir(dir: &Path) -> PathBuf {
+        dir.with_file_name("macros.old")
     }
 
     #[cfg(test)]
@@ -247,6 +256,45 @@ impl Store {
 
     pub fn delete(&self, id: &str) -> Result<(), String> {
         std::fs::remove_file(self.path(id)?).map_err(|e| e.to_string())
+    }
+
+    /// Replaces all macros with `macros`, whose ids have to be valid, and then
+    /// runs `finish`. If any of it fails, the old macros are back.
+    pub fn replace_all(
+        &self,
+        macros: &[Macro],
+        finish: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<()> {
+        // The folder itself may be a link to another place.
+        let dir = self.dir.canonicalize()?;
+        let (new, old) = (dir.with_file_name("macros.new"), Self::old_dir(&dir));
+        for left_over in [&new, &old] {
+            if left_over.exists() {
+                std::fs::remove_dir_all(left_over)?;
+            }
+        }
+        let written = std::fs::create_dir(&new).and_then(|()| {
+            macros.iter().try_for_each(|m| {
+                std::fs::write(
+                    new.join(format!("{}.json", m.id)),
+                    serde_json::to_string_pretty(m)?,
+                )
+            })
+        });
+        if let Err(e) = written.and_then(|()| std::fs::rename(&dir, &old)) {
+            let _ = std::fs::remove_dir_all(&new);
+            return Err(e);
+        }
+        if let Err(e) = std::fs::rename(&new, &dir).and_then(|()| finish()) {
+            let _ = std::fs::remove_dir_all(&new);
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::rename(&old, &dir)?;
+            return Err(e);
+        }
+        if let Err(e) = std::fs::remove_dir_all(&old) {
+            eprintln!("could not remove the replaced macros: {e}");
+        }
+        Ok(())
     }
 
     /// Unused id for a new name.
@@ -562,5 +610,28 @@ mod tests {
         assert_eq!(key_name(30), "KEY_A");
         assert_eq!(key_name(0x110), "BTN_LEFT");
         assert!(all_keys().len() > 100);
+    }
+
+    #[test]
+    fn a_failed_replacement_keeps_the_old_macros() {
+        let root = std::env::temp_dir().join(format!("tac-replace-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = Store::at(root.join("macros"));
+        let named = |id: &str| -> Macro {
+            serde_json::from_value(serde_json::json!({ "id": id, "name": id })).unwrap()
+        };
+        let ids = || -> Vec<String> { store.list().into_iter().map(|m| m.id).collect() };
+        store.save(named("old")).unwrap();
+
+        let failed = store.replace_all(&[named("new")], || Err(io::Error::other("disk full")));
+        assert_eq!(failed.unwrap_err().to_string(), "disk full");
+        assert_eq!(ids(), ["old"]);
+
+        store
+            .replace_all(&[named("a"), named("b")], || Ok(()))
+            .unwrap();
+        assert_eq!(ids(), ["a", "b"]);
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1, "left over");
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

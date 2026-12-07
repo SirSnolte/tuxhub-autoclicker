@@ -4,6 +4,19 @@ All notable changes are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - Unreleased
+
+### Added
+
+- Backup and restore with tuxhub 0.15.0 or newer (`backup.describe`,
+  `backup.export` and `backup.import` on the live interface). The groups
+  `settings` and `macros` (all macros with their hotkeys) can be restored
+  separately; a group that is left out stays as it is. Restoring `macros`
+  replaces all macros. A restore never starts clicking or playback.
+- `tuxhub-autoclicker backup export <dir>` and `backup import <dir>` do the
+  same without tuxhub. A restore is checked completely before anything
+  changes and takes effect at once in a running service.
+
 ## [0.5.0] - 2026-10-25
 
 Requires tuxhub 0.7.0 or newer.

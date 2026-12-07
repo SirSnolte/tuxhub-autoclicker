@@ -1,11 +1,14 @@
 use clap::{Parser, Subcommand};
+use serde_json::{Value, json};
+use std::io;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tuxhub_autoclicker::clicker::{Clicker, Config, Mode, Status};
 use tuxhub_autoclicker::device::{Button, Mouse, UDEV_RULE_PATH, setup_access};
 use tuxhub_autoclicker::macros::{self, Macro, Store};
 use tuxhub_autoclicker::player::{Keyboard, PlayStatus, Player};
 use tuxhub_autoclicker::recorder::Recorder;
-use tuxhub_autoclicker::{daemon, integration, window};
+use tuxhub_autoclicker::{backup, client, daemon, integration, window};
 
 /// Autoclicker and input macros for Linux. Works on Wayland and X11. Without
 /// a command, the window opens.
@@ -65,6 +68,11 @@ enum Command {
     Setup,
     /// Run the background service of the window and tuxhub in the foreground
     Daemon,
+    /// Back up or restore the settings and macros
+    Backup {
+        #[command(subcommand)]
+        action: BackupAction,
+    },
     /// Install for the current user from the extracted release folder
     Install {
         /// Install even if tuxhub already manages an installation
@@ -76,6 +84,24 @@ enum Command {
         /// Also remove the settings and the macros
         #[arg(long)]
         purge: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum BackupAction {
+    /// Write the chosen groups into a new or an empty private folder
+    Export {
+        dir: PathBuf,
+        /// Comma-separated groups: settings, macros (default: all)
+        #[arg(long, value_delimiter = ',')]
+        groups: Option<Vec<String>>,
+    },
+    /// Replace the chosen groups with those of a backup folder
+    Import {
+        dir: PathBuf,
+        /// Comma-separated groups: settings, macros (default: all)
+        #[arg(long, value_delimiter = ',')]
+        groups: Option<Vec<String>>,
     },
 }
 
@@ -113,6 +139,7 @@ fn main() {
                 eprintln!("The service is already running.");
             }
         }),
+        Some(Command::Backup { action }) => run_backup(action),
         Some(Command::Install { force }) => integration::install(force).map(|dir| {
             println!("Installed to {}.", dir.display());
             println!("The Autoclicker is in the application menu.");
@@ -129,6 +156,36 @@ fn main() {
         eprintln!("Error: {e}");
         std::process::exit(1);
     }
+}
+
+/// Goes through the running service, so that it uses the restored settings
+/// at once, and works on the files directly if none runs.
+fn run_backup(action: BackupAction) -> io::Result<()> {
+    let (method, dir, groups) = match action {
+        BackupAction::Export { dir, groups } => ("backup.export", dir, groups),
+        BackupAction::Import { dir, groups } => ("backup.import", dir, groups),
+    };
+    let dir = std::path::absolute(dir)?;
+    if method == "backup.export" && !dir.exists() {
+        backup::create_private_dir(&dir)?;
+    }
+    let params = json!({ "dir": dir, "groups": groups });
+    let result = match client::connect() {
+        Ok(stream) => client::request_on(&stream, method, params)?,
+        Err(_) => daemon::backup_offline(method, &params)?,
+    };
+    if method == "backup.export" {
+        println!("Exported to {}.", dir.display());
+    } else {
+        let applied: Vec<&str> = result["applied"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        println!("Restored: {}", applied.join(", "));
+    }
+    Ok(())
 }
 
 fn click(cfg: Config) -> std::io::Result<()> {

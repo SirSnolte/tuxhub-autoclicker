@@ -12,6 +12,7 @@
 //!
 //! Methods:
 //! - Live interface: `hello`, `schema`, `get`, `set`, `quit`
+//! - Backups: `backup.describe`, `backup.export`, `backup.import`
 //! - `config.get`, `config.set`, `status`, `shortcuts`, `keys`
 //! - `action` with `id`: `start`, `stop`, `toggle`, `setup`, `record`
 //!   (start or stop recording), `panic` (stop everything), `macro:<id>`
@@ -31,7 +32,7 @@ use crate::macros::{self, Macro, Store};
 use crate::player::{Keyboard, PlayStatus, Player};
 use crate::recorder::Recorder;
 use crate::service::{Clients, Writer, bind, read_line, try_lock};
-use crate::{integration, paths};
+use crate::{backup, integration, paths};
 use serde_json::{Value, json};
 use std::io::{self, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -67,12 +68,35 @@ enum Msg {
     Terminate,
 }
 
+/// Takes the lock of the service; `None` while another process holds it.
+fn lock() -> io::Result<Option<std::fs::File>> {
+    let dir = paths::runtime_dir()?;
+    std::fs::create_dir_all(&dir)?;
+    try_lock(&dir.join(LOCK_NAME))
+}
+
+/// Answers `backup.export` or `backup.import` without a running service,
+/// which cannot start meanwhile.
+pub fn backup_offline(method: &str, params: &Value) -> io::Result<Value> {
+    let Some(_lock) = lock()? else {
+        return Err(io::Error::other(
+            "the service is starting or stopping; try again in a moment",
+        ));
+    };
+    let failed = |f: Failure| io::Error::other(f.message);
+    let store = Store::open()?;
+    if method == "backup.export" {
+        return backup::export(&Config::load(), &store, params).map_err(failed);
+    }
+    let restore = backup::read(params).map_err(failed)?;
+    restore.save(&store).map_err(failed)?;
+    Ok(restore.result)
+}
+
 /// Runs the service until it is terminated or no client is left. Returns
 /// `Ok(false)` if another instance is already running.
 pub fn run() -> io::Result<bool> {
-    let dir = paths::runtime_dir()?;
-    std::fs::create_dir_all(&dir)?;
-    let Some(lock) = try_lock(&dir.join(LOCK_NAME))? else {
+    let Some(lock) = lock()? else {
         return Ok(false);
     };
     let socket = socket_path()?;
@@ -366,6 +390,12 @@ impl Service {
         }
         cfg.save()
             .map_err(|e| format!("could not save the settings: {e}"))?;
+        self.apply_config(cfg, origin);
+        Ok(())
+    }
+
+    /// Uses the saved `cfg` and tells the clients.
+    fn apply_config(&mut self, cfg: Config, origin: Option<u64>) {
         let old = std::mem::replace(&mut self.cfg, cfg);
         let values = live::values(&self.cfg);
         if live::values(&old) != values {
@@ -376,7 +406,18 @@ impl Service {
         if old.stop_shortcut != self.cfg.stop_shortcut {
             self.clients.notify("shortcuts", self.shortcuts());
         }
-        Ok(())
+    }
+
+    fn restore(&mut self, params: &Value) -> Result<Value, Failure> {
+        let restore = backup::read(params)?;
+        // Announced even without a change, like every restore.
+        if let Some(cfg) = restore.save(&self.store)? {
+            self.apply_config(cfg, None);
+        }
+        if restore.has_macros() {
+            self.macros_changed();
+        }
+        Ok(restore.result)
     }
 
     fn setup_done(&mut self, result: Result<(), String>) {
@@ -446,6 +487,11 @@ impl Service {
                 self.set_config(cfg, Some(client))?;
                 Ok(json!({ "value": value }))
             }
+            "backup.describe" => Ok(backup::describe(
+                params.get("locale").and_then(Value::as_str).unwrap_or("en"),
+            )),
+            "backup.export" => backup::export(&self.cfg, &self.store, &params),
+            "backup.import" => self.restore(&params),
             _ => Ok(self.tool_request(method, params)?),
         }
     }

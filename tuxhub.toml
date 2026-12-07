@@ -9,7 +9,7 @@
 
 id = "autoclicker"
 name = "Autoclicker"
-version = "0.5.0"
+version = "0.6.0"
 description = "Automated clicking and keyboard and mouse macros for Wayland and X11."
 icon = "assets/icon.svg"
 
@@ -25,6 +25,10 @@ args = ["daemon"]
 [uninstall]
 command = "tuxhub-autoclicker"
 args = ["uninstall"]
+
+# tuxhub 0.15.0 and newer back up the settings through the service.
+[backup]
+mode = "live"
 
 [[actions]]
 id = "start"

@@ -1,5 +1,6 @@
 //! Autoclicker and input macros for Linux, based on uinput.
 
+pub mod backup;
 pub mod clicker;
 pub mod client;
 pub mod config;
