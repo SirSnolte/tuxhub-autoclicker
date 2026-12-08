@@ -132,6 +132,9 @@ fn stops_and_exits_when_the_last_client_disconnects() {
     let mut a = env.connect();
     let mut b = env.connect();
     let devices = a.call("status", Value::Null).unwrap()["phase"] != "error";
+    // The service may have announced its own start before this answer.
+    b.call("status", Value::Null).unwrap();
+    b.notes.clear();
     if devices {
         // A long start delay: the clicker counts down and never clicks.
         a.call("config.set", json!({ "start_delay_s": 30 }))

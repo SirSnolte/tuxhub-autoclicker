@@ -116,11 +116,9 @@ fn run(env: &Env, args: &[&str]) -> (bool, String, String) {
 /// Nothing clicks, counts down or plays.
 fn assert_idle(c: &mut Conn) {
     assert_eq!(c.call("status", json!({})).unwrap()["running"], false);
-    assert!(c.notes("status", Duration::from_millis(50)).is_empty());
-    assert!(
-        c.notes("macro-status", Duration::from_millis(50))
-            .is_empty()
-    );
+    let wait = Duration::from_millis(50);
+    assert_eq!(c.notes("status", wait), [] as [Value; 0]);
+    assert_eq!(c.notes("macro-status", wait), [] as [Value; 0]);
 }
 
 #[test]
@@ -406,8 +404,11 @@ fn import_into_a_running_service_notifies_every_client() {
     let dir = backup(&env, "in");
     let _service = env.daemon();
     let (mut a, mut b) = (env.connect(), env.connect());
-    a.hello();
-    b.hello();
+    for c in [&mut a, &mut b] {
+        c.hello();
+        // The service may have announced its own start before the answer.
+        c.notes.clear();
+    }
     let (ok, _, err) = run(&env, &["backup", "import", dir.to_str().unwrap()]);
     assert!(ok, "{err}");
     for c in [&mut a, &mut b] {
