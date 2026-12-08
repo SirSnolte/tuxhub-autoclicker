@@ -1,11 +1,29 @@
-<p align="center">
-  <img src="assets/icon.svg" width="96" height="96" alt="Autoclicker icon">
-</p>
-
-<h1 align="center">Autoclicker</h1>
+<h1 align="center">
+  <img src="assets/readme/hero.svg" alt="Autoclicker" width="100%">
+</h1>
 
 <p align="center">
   Autoclicker and keyboard and mouse macros for Linux.
+</p>
+
+<p align="center">
+  <a href="https://github.com/SirSnolte/tuxhub-autoclicker/releases/latest"><img src="https://img.shields.io/github/v/release/SirSnolte/tuxhub-autoclicker?style=for-the-badge&color=36a466&labelColor=15181d&label=release" alt="Latest release"></a>
+  <a href="https://github.com/SirSnolte/tuxhub-autoclicker/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/SirSnolte/tuxhub-autoclicker/ci.yml?style=for-the-badge&labelColor=15181d&label=tests" alt="Test status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/SirSnolte/tuxhub-autoclicker?style=for-the-badge&color=36a466&labelColor=15181d" alt="License: MIT"></a>
+  <br>
+  <img src="https://img.shields.io/badge/Linux-supported-5fd08e?style=flat-square&logo=linux&logoColor=white&labelColor=15181d" alt="Linux supported">
+  <a href="https://github.com/SirSnolte/tuxhub"><img src="https://img.shields.io/badge/Part%20of-tuxhub-5fd08e?style=flat-square&labelColor=15181d" alt="Part of tuxhub"></a>
+</p>
+
+<p align="center">
+  <b><a href="#installation">Installation</a></b> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#building">Building</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+<p align="center">
+  <img src="assets/readme/window.png" alt="The Autoclicker window" width="640">
 </p>
 
 Clicks and macro playback use a virtual input device (`/dev/uinput`), so they
