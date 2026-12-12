@@ -4,6 +4,26 @@ All notable changes are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-12
+
+### Changed
+
+- The password dialog of the input device setup says what it is for (*Allow
+  Autoclicker to click and type for you*) instead of showing a raw `sh -c`
+  command. Each dialog runs its own polkit action
+  (`io.github.sirsnolte.tuxhub.autoclicker.input-access` and
+  `.remove-access`), which starts one fixed helper script that takes no
+  arguments. The first setup installs the policy and the helpers; later
+  setups use them.
+- Right before the dialog, the window and the page in tuxhub say why the
+  system asks for the password, and the status shows *Waiting for your
+  password*. `tuxhub-autoclicker setup` prints the same line.
+- Cancelling the password dialog is no longer reported as an error; the page
+  goes back to where it was.
+- `tuxhub-autoclicker uninstall` removes the policy and the helpers with the
+  last installation, after saying why it asks for the password. The shared
+  udev rule stays for the other tuxhub tools.
+
 ## [0.7.0] - 2026-12-12
 
 ### Changed
@@ -110,6 +130,7 @@ First public release.
   dialog and notice instead of browser dialogs.
 - Follows the light or dark appearance reported by tuxhub.
 
+[0.8.0]: https://github.com/SirSnolte/tuxhub-autoclicker/releases/tag/v0.8.0
 [0.7.0]: https://github.com/SirSnolte/tuxhub-autoclicker/releases/tag/v0.7.0
 [0.6.0]: https://github.com/SirSnolte/tuxhub-autoclicker/releases/tag/v0.6.0
 [0.5.0]: https://github.com/SirSnolte/tuxhub-autoclicker/releases/tag/v0.5.0
