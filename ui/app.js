@@ -8,6 +8,7 @@ const STRINGS = {
   en: {
     "notice.anticheat":
       "Automated input can violate the terms of service of online games, in particular games with anti-cheat software. Use it at your own risk.",
+    "notice.password": "Your system will ask for your password to let Autoclicker click and type for you.",
     "tab.clicker": "Autoclicker",
     "tab.macros": "Macros",
     "tab.label": "Sections",
@@ -43,6 +44,7 @@ const STRINGS = {
     "status.clicking": "Clicking: {clicks} clicks",
     "status.holding": "Holding the button",
     "status.stopped": "Stopped after {clicks} clicks",
+    "status.authorizing": "Waiting for your password",
     "status.error": "Error: {error}",
     "key.none": "None",
     "key.set": "Set key",
@@ -117,6 +119,7 @@ const STRINGS = {
   de: {
     "notice.anticheat":
       "Automatisierte Eingaben können gegen die Nutzungsbedingungen von Online-Spielen verstoßen, insbesondere bei Spielen mit Anti-Cheat-Software. Die Nutzung erfolgt auf eigenes Risiko.",
+    "notice.password": "Gleich fragt dein System nach deinem Passwort, damit Autoclicker für dich klicken und tippen darf.",
     "tab.clicker": "Autoclicker",
     "tab.macros": "Makros",
     "tab.label": "Bereiche",
@@ -152,6 +155,7 @@ const STRINGS = {
     "status.clicking": "Klickt: {clicks} Klicks",
     "status.holding": "Taste wird gehalten",
     "status.stopped": "Gestoppt nach {clicks} Klicks",
+    "status.authorizing": "Warte auf dein Passwort",
     "status.error": "Fehler: {error}",
     "key.none": "Keine",
     "key.set": "Taste festlegen",
@@ -450,6 +454,7 @@ function renderClickerStatus() {
   const s = clickerStatus;
   $("hero").dataset.state = !s ? "" : s.phase === "error" ? "error" : s.running ? "running" : "idle";
   $("clicker-status").textContent = s ? t(`status.${s.phase}`, { clicks: s.clicks, seconds: s.seconds, error: s.error ?? "" }) : "";
+  $("authorizing").classList.toggle("hidden", s?.phase !== "authorizing");
 }
 
 function showClickerStatus(s) {

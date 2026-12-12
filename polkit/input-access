@@ -1,0 +1,21 @@
+#!/bin/sh
+# Helper of tuxhub-autoclicker, run as root through pkexec with the polkit
+# action io.github.sirsnolte.tuxhub.autoclicker.input-access.
+#
+# Gives the logged-in user access to /dev/uinput with a udev rule. The rule
+# is shared with the other tuxhub tools that use uinput. Takes no arguments.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+if [ "$#" -ne 0 ]; then
+    echo "input-access takes no arguments" >&2
+    exit 2
+fi
+umask 022
+rule=/etc/udev/rules.d/60-tuxhub-uinput.rules
+mkdir -p /etc/udev/rules.d
+printf '%s\n' 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"' >"$rule.new"
+mv -f "$rule.new" "$rule"
+modprobe uinput
+udevadm control --reload-rules
+udevadm trigger --name-match=uinput

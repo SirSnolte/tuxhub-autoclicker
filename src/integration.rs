@@ -211,6 +211,22 @@ pub fn install(force: bool) -> io::Result<PathBuf> {
     Ok(dest)
 }
 
+/// Whether another installation of the tool stays once this one is
+/// removed. The system files of the access setup serve all of them.
+pub fn another_installation_remains() -> io::Result<bool> {
+    let hub = hub_installation().and_then(|record| record.parent().map(Path::to_path_buf));
+    Ok(other_remains(
+        tool_root().as_deref(),
+        &standalone_dir()?,
+        hub.as_deref(),
+    ))
+}
+
+fn other_remains(root: Option<&Path>, standalone: &Path, hub: Option<&Path>) -> bool {
+    let other = |dir: &Path| root != Some(dir);
+    (standalone.join(EXE_NAME).is_file() && other(standalone)) || hub.is_some_and(other)
+}
+
 /// Removes the desktop integration of this installation. An installation
 /// made with `install` is removed completely; an installation made through
 /// tuxhub keeps its files, which tuxhub removes afterwards.
@@ -266,6 +282,32 @@ pub fn uninstall(purge: bool) -> io::Result<Vec<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_whether_another_installation_remains() {
+        let dir = std::env::temp_dir().join(format!(
+            "tuxhub-autoclicker-installations-{}",
+            std::process::id()
+        ));
+        let standalone = dir.join("app");
+        let hub = dir.join("hub/tools/autoclicker");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&standalone).unwrap();
+
+        // Only a development build, nothing installed.
+        assert!(!other_remains(None, &standalone, None));
+        std::fs::write(standalone.join(EXE_NAME), "").unwrap();
+        // The standalone installation removes itself.
+        assert!(!other_remains(Some(&standalone), &standalone, None));
+        assert!(other_remains(None, &standalone, None));
+        // tuxhub's installation stays while the standalone one goes.
+        assert!(other_remains(Some(&standalone), &standalone, Some(&hub)));
+        // tuxhub removes its installation; the standalone one stays.
+        assert!(other_remains(Some(&hub), &standalone, Some(&hub)));
+        std::fs::remove_file(standalone.join(EXE_NAME)).unwrap();
+        assert!(!other_remains(Some(&hub), &standalone, Some(&hub)));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn quotes_exec_paths() {

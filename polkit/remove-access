@@ -1,0 +1,17 @@
+#!/bin/sh
+# Helper of tuxhub-autoclicker, run as root through pkexec with the polkit
+# action io.github.sirsnolte.tuxhub.autoclicker.remove-access.
+#
+# Removes the polkit policy and the helpers. The udev rule stays: other
+# tuxhub tools use the same rule. Takes no arguments.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+if [ "$#" -ne 0 ]; then
+    echo "remove-access takes no arguments" >&2
+    exit 2
+fi
+rm -f /usr/share/polkit-1/actions/io.github.sirsnolte.tuxhub.autoclicker.policy
+rm -f /usr/local/libexec/tuxhub-autoclicker/input-access
+rm -f /usr/local/libexec/tuxhub-autoclicker/remove-access
+rmdir /usr/local/libexec/tuxhub-autoclicker 2>/dev/null || true

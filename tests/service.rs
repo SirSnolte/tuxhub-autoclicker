@@ -457,3 +457,66 @@ fn installs_and_uninstalls_for_the_current_user() {
         "only --purge removes macros"
     );
 }
+
+#[test]
+fn a_cancelled_password_dialog_is_no_error() {
+    let env = Env::new("setup-cancel");
+    let _service = env.daemon();
+    let mut c = env.connect();
+    let before = c.call("status", Value::Null).unwrap();
+    // The service may have announced its own start before this answer.
+    c.notes.clear();
+    assert_eq!(c.call("action", json!({ "id": "setup" })).unwrap(), true);
+
+    // The interfaces say what the password is for before the dialog shows.
+    let asking = c.notification("status");
+    assert_eq!(asking["phase"], "authorizing", "{asking}");
+    assert_eq!(asking["running"], false);
+    assert!(asking["text"].as_str().unwrap().contains("password"));
+
+    let after = c.notification("status");
+    assert_eq!(after["phase"], before["phase"], "{after}");
+    assert_eq!(after["error"], before["error"], "{after}");
+    assert_eq!(env.pkexec_calls().len(), 1, "{:?}", env.pkexec_calls());
+}
+
+#[test]
+fn a_failed_setup_is_reported() {
+    let env = Env::new("setup-fail");
+    env.pkexec_exits_with(1);
+    let _service = env.daemon();
+    let mut c = env.connect();
+    c.call("status", Value::Null).unwrap();
+    c.notes.clear();
+    c.call("action", json!({ "id": "setup" })).unwrap();
+    assert_eq!(c.notification("status")["phase"], "authorizing");
+    let after = c.notification("status");
+    assert_eq!(after["phase"], "error", "{after}");
+    assert!(
+        after["error"].as_str().unwrap().contains("exit code 1"),
+        "{after}"
+    );
+}
+
+#[test]
+fn the_setup_command_says_what_the_password_is_for() {
+    let env = Env::new("setup-cli");
+    let out = env
+        .command(Path::new(EXE))
+        .arg("setup")
+        .stdout(std::process::Stdio::piped())
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.starts_with("Your system will ask for your password"),
+        "{text}"
+    );
+    assert!(text.contains("Cancelled"), "{text}");
+    assert_eq!(env.pkexec_calls().len(), 1);
+}

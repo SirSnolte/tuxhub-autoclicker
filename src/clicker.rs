@@ -73,6 +73,8 @@ pub enum Phase {
     Clicking,
     Holding,
     Stopped,
+    /// The password dialog of the device access setup is about to show.
+    Authorizing,
     Error,
 }
 
@@ -84,6 +86,7 @@ impl Status {
             Phase::Clicking => format!("Clicking: {clicks} clicks"),
             Phase::Holding => "Holding the button".to_string(),
             Phase::Stopped => format!("Stopped after {clicks} clicks"),
+            Phase::Authorizing => crate::access::SETUP_NOTICE.to_string(),
             Phase::Error => format!("Error: {}", error.as_deref().unwrap_or("unknown")),
         };
         let running = matches!(phase, Phase::Countdown | Phase::Clicking | Phase::Holding);

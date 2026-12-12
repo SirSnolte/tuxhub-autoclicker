@@ -6,6 +6,7 @@
 
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -59,10 +60,50 @@ impl Env {
             .env("XDG_CONFIG_HOME", self.config())
             .env("XDG_DATA_HOME", self.data())
             .env("XDG_RUNTIME_DIR", &self.runtime)
+            .env("PATH", self.path())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
         cmd
+    }
+
+    /// `PATH` with a stand-in for `pkexec` first, so no test ever opens a
+    /// real password dialog. It records each call in `pkexec-calls` and
+    /// exits with the code in `pkexec-code`, by default 126 (cancelled).
+    fn path(&self) -> String {
+        let bin = self.root.join("bin");
+        let fake = bin.join("pkexec");
+        if !fake.exists() {
+            std::fs::create_dir_all(&bin).unwrap();
+            std::fs::write(
+                &fake,
+                format!(
+                    "#!/bin/sh\n\
+                     printf '%s\\n' \"$*\" >>'{0}/pkexec-calls'\n\
+                     cat >/dev/null\n\
+                     exit \"$(cat '{0}/pkexec-code' 2>/dev/null || echo 126)\"\n",
+                    self.root.display()
+                ),
+            )
+            .unwrap();
+            std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let rest = std::env::var("PATH").unwrap_or_default();
+        format!("{}:{rest}", bin.display())
+    }
+
+    /// The `pkexec` calls so far, one line of arguments each.
+    pub fn pkexec_calls(&self) -> Vec<String> {
+        std::fs::read_to_string(self.root.join("pkexec-calls"))
+            .unwrap_or_default()
+            .lines()
+            .map(String::from)
+            .collect()
+    }
+
+    /// Makes the stand-in for `pkexec` exit with `code`.
+    pub fn pkexec_exits_with(&self, code: i32) {
+        std::fs::write(self.root.join("pkexec-code"), code.to_string()).unwrap();
     }
 
     /// Starts the service in the foreground.

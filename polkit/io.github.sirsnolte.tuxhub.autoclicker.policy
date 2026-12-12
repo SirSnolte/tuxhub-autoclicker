@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Written by tuxhub-autoclicker on the first setup of the input access and
+  removed by `tuxhub-autoclicker uninstall`. Each action runs one fixed
+  helper, so the password dialog says what it is for.
+-->
+<policyconfig>
+  <vendor>tuxhub</vendor>
+  <vendor_url>https://github.com/SirSnolte/tuxhub-autoclicker</vendor_url>
+
+  <action id="io.github.sirsnolte.tuxhub.autoclicker.input-access">
+    <description>Give Autoclicker access to a virtual mouse and keyboard</description>
+    <description xml:lang="de">Autoclicker Zugriff auf eine virtuelle Maus und Tastatur geben</description>
+    <message>Allow Autoclicker to click and type for you</message>
+    <message xml:lang="de">Autoclicker erlauben, für dich zu klicken und zu tippen</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/tuxhub-autoclicker/input-access</annotate>
+  </action>
+
+  <action id="io.github.sirsnolte.tuxhub.autoclicker.remove-access">
+    <description>Remove the system files of Autoclicker</description>
+    <description xml:lang="de">Die Systemdateien von Autoclicker entfernen</description>
+    <message>Remove Autoclicker's system files</message>
+    <message xml:lang="de">Systemdateien von Autoclicker entfernen</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/tuxhub-autoclicker/remove-access</annotate>
+  </action>
+</policyconfig>

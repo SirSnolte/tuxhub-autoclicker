@@ -24,9 +24,10 @@
 //! `config`, `changed` (the values of the live schema) and `shortcuts`
 //! (runtime hotkeys for tuxhub, also right after `hello`).
 
+use crate::access::{self, Outcome};
 use crate::clicker::{Clicker, Phase, Status};
 use crate::config::Config;
-use crate::device::{Mouse, setup_access};
+use crate::device::Mouse;
 use crate::live::{self, Failure};
 use crate::macros::{self, Macro, Store};
 use crate::player::{Keyboard, PlayStatus, Player};
@@ -64,7 +65,7 @@ enum Msg {
     /// A client disconnected.
     Left,
     /// The device access setup finished.
-    SetupDone(Result<(), String>),
+    SetupDone(Result<Outcome, String>),
     Terminate,
 }
 
@@ -215,6 +216,8 @@ struct Service {
     player: Option<Player>,
     recorder: Option<Recorder>,
     device_error: Option<String>,
+    /// The password dialog of the access setup is open.
+    setting_up: bool,
     store: Store,
     last_status: Arc<Mutex<Status>>,
 }
@@ -229,16 +232,14 @@ impl Service {
             player: None,
             recorder: None,
             device_error: None,
+            setting_up: false,
             store,
             last_status: Arc::new(Mutex::new(Status::new(Phase::Ready, 0, 0, None))),
         };
         // Create the devices right away: libinput needs a moment to pick up
         // new devices, and this way the first click is not lost.
         service.create_devices();
-        service.clicker_status(match &service.device_error {
-            Some(e) => Status::new(Phase::Error, 0, 0, Some(e.clone())),
-            None => Status::new(Phase::Ready, 0, 0, None),
-        });
+        service.clicker_status(service.idle_status());
         service
     }
 
@@ -420,15 +421,26 @@ impl Service {
         Ok(restore.result)
     }
 
-    fn setup_done(&mut self, result: Result<(), String>) {
-        let error = result.err().or_else(|| {
-            self.create_devices();
-            self.device_error.clone()
-        });
-        self.clicker_status(match error {
-            Some(e) => Status::new(Phase::Error, 0, 0, Some(e)),
+    /// The status while nothing runs: ready, or why the devices are missing.
+    fn idle_status(&self) -> Status {
+        match &self.device_error {
+            Some(e) => Status::new(Phase::Error, 0, 0, Some(e.clone())),
             None => Status::new(Phase::Ready, 0, 0, None),
-        });
+        }
+    }
+
+    /// A cancelled password dialog goes back to the state before, without
+    /// an error.
+    fn setup_done(&mut self, result: Result<Outcome, String>) {
+        self.setting_up = false;
+        match result {
+            Ok(Outcome::Done) => {
+                self.create_devices();
+                self.clicker_status(self.idle_status());
+            }
+            Ok(Outcome::Cancelled) => self.clicker_status(self.idle_status()),
+            Err(e) => self.clicker_status(Status::new(Phase::Error, 0, 0, Some(e))),
+        }
     }
 
     fn record_start(&mut self) -> Result<Value, String> {
@@ -562,10 +574,17 @@ impl Service {
         }
         match action {
             "setup" => {
+                if self.setting_up {
+                    return Ok(json!(true));
+                }
+                self.setting_up = true;
+                // Every interface says what the password is for, right
+                // before the dialog shows.
+                self.clicker_status(Status::new(Phase::Authorizing, 0, 0, None));
                 // The password dialog can take a while; do not block the service.
                 let tx = self.tx.clone();
                 std::thread::spawn(move || {
-                    let result = setup_access().map_err(|e| e.to_string());
+                    let result = access::setup().map_err(|e| e.to_string());
                     let _ = tx.send(Msg::SetupDone(result));
                 });
                 Ok(json!(true))

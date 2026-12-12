@@ -3,8 +3,9 @@ use serde_json::{Value, json};
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use tuxhub_autoclicker::access::{self, Outcome};
 use tuxhub_autoclicker::clicker::{Clicker, Config, Mode, Status};
-use tuxhub_autoclicker::device::{Button, Mouse, UDEV_RULE_PATH, setup_access};
+use tuxhub_autoclicker::device::{Button, Mouse};
 use tuxhub_autoclicker::macros::{self, Macro, Store};
 use tuxhub_autoclicker::player::{Keyboard, PlayStatus, Player};
 use tuxhub_autoclicker::recorder::Recorder;
@@ -131,9 +132,7 @@ fn main() {
             delay,
         }) => play(&name, repeat, speed, delay),
         Some(Command::Macros) => list_macros(),
-        Some(Command::Setup) => {
-            setup_access().map(|()| println!("Done: created {UDEV_RULE_PATH}."))
-        }
+        Some(Command::Setup) => setup(),
         Some(Command::Daemon) => daemon::run().map(|started| {
             if !started {
                 eprintln!("The service is already running.");
@@ -145,17 +144,42 @@ fn main() {
             println!("The Autoclicker is in the application menu.");
             println!("tuxhub detects this installation automatically.");
         }),
-        Some(Command::Uninstall { purge }) => integration::uninstall(purge).map(|removed| {
-            for path in removed {
-                println!("Removed {}", path.display());
-            }
-        }),
+        Some(Command::Uninstall { purge }) => uninstall(purge),
         None => window::run(),
     };
     if let Err(e) = result {
         eprintln!("Error: {e}");
         std::process::exit(1);
     }
+}
+
+fn setup() -> io::Result<()> {
+    println!("{}", access::SETUP_NOTICE);
+    match access::setup()? {
+        Outcome::Done => println!("Done: created {}.", access::UDEV_RULE_PATH),
+        Outcome::Cancelled => println!("Cancelled, nothing was changed."),
+    }
+    Ok(())
+}
+
+/// The system files go with the last installation; the shared udev rule
+/// stays for the other tuxhub tools.
+fn uninstall(purge: bool) -> io::Result<()> {
+    let last = !integration::another_installation_remains()?;
+    for path in integration::uninstall(purge)? {
+        println!("Removed {}", path.display());
+    }
+    if last && access::remove_invocation(std::path::Path::new("/")).is_some() {
+        println!("{}", access::REMOVE_NOTICE);
+        match access::remove()? {
+            Some(Outcome::Done) => println!("Removed the system files of Autoclicker."),
+            Some(Outcome::Cancelled) => println!(
+                "Cancelled: the system files stay. The README says how to remove them by hand."
+            ),
+            None => {}
+        }
+    }
+    Ok(())
 }
 
 /// Goes through the running service, so that it uses the restored settings
