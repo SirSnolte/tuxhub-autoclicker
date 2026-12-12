@@ -10,6 +10,8 @@ const STRINGS = {
       "Automated input can violate the terms of service of online games, in particular games with anti-cheat software. Use it at your own risk.",
     "tab.clicker": "Autoclicker",
     "tab.macros": "Macros",
+    "tab.label": "Sections",
+    "footer": "Autoclicker {version}",
     "clicker.start": "Start",
     "clicker.stop": "Stop",
     "clicker.hotkeys": "F8 starts or stops immediately. F10 stops everything.",
@@ -117,6 +119,8 @@ const STRINGS = {
       "Automatisierte Eingaben können gegen die Nutzungsbedingungen von Online-Spielen verstoßen, insbesondere bei Spielen mit Anti-Cheat-Software. Die Nutzung erfolgt auf eigenes Risiko.",
     "tab.clicker": "Autoclicker",
     "tab.macros": "Makros",
+    "tab.label": "Bereiche",
+    "footer": "Autoclicker {version}",
     "clicker.start": "Start",
     "clicker.stop": "Stopp",
     "clicker.hotkeys": "F8 startet oder stoppt sofort. F10 stoppt alles.",
@@ -319,6 +323,7 @@ function rerender() {
   renderForm();
   showStopKey();
   renderClickerStatus();
+  renderFooter();
   renderMacroStatus();
   renderMacros();
   fillKeySelect();
@@ -333,8 +338,13 @@ tuxhub.on("locale", ({ locale: l }) => {
 
 // ------------------------------------------------------------------- Tabs
 
+// Each tab shows its section of the page.
 $("tabs").addEventListener("wa-tab-show", (e) => {
-  if (e.detail?.name === "macros") loadMacros();
+  const name = e.detail?.name;
+  if (!name) return;
+  for (const s of document.querySelectorAll("[data-section]")) s.hidden = s.dataset.section !== name;
+  document.querySelector(".content").scrollTop = 0;
+  if (name === "macros") loadMacros();
 });
 for (const b of document.querySelectorAll("[data-action]")) {
   b.onclick = () => tuxhub.action(b.dataset.action).catch(fail);
@@ -438,6 +448,7 @@ function renderForm() {
 
 function renderClickerStatus() {
   const s = clickerStatus;
+  $("hero").dataset.state = !s ? "" : s.phase === "error" ? "error" : s.running ? "running" : "idle";
   $("clicker-status").textContent = s ? t(`status.${s.phase}`, { clicks: s.clicks, seconds: s.seconds, error: s.error ?? "" }) : "";
 }
 
@@ -448,6 +459,22 @@ function showClickerStatus(s) {
 tuxhub.on("status", showClickerStatus);
 // The service may have reported its state before this page was loaded.
 tuxhub.call("status").then(showClickerStatus).catch(fail);
+
+// Version for the footer. Without it the footer stays empty.
+let version = "";
+function renderFooter() {
+  $("footer").textContent = version ? t("footer", { version }) : "";
+}
+function loadVersion() {
+  tuxhub
+    .call("hello", { protocol: 1 })
+    .then((r) => {
+      version = typeof r?.version === "string" ? r.version : "";
+      renderFooter();
+    })
+    .catch(() => {});
+}
+loadVersion();
 
 // ------------------------------------------------------------ Hotkey input
 
@@ -783,6 +810,7 @@ tuxhub.on("closed", () => {
     loadSettings();
     loadMacros();
     tuxhub.call("status").then(showClickerStatus).catch(fail);
+    loadVersion();
   }, 1000);
 });
 

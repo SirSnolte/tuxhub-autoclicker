@@ -11,67 +11,81 @@
     <script src="/__tuxhub/bridge.js"></script>
   </head>
   <body>
-    <main class="wa-stack">
-      <wa-callout variant="warning" data-dismiss="anticheat">
-        <div class="notice">
-          <span data-i18n="notice.anticheat"></span>
-          <wa-button size="s" appearance="plain">
-            <wa-icon name="xmark" library="system" variant="solid" data-i18n-label="error.dismiss"></wa-icon>
-          </wa-button>
-        </div>
-      </wa-callout>
+    <div class="content">
+      <header class="topbar">
+        <wa-tab-group id="tabs" activation="manual" active="clicker" data-i18n-aria-label="tab.label">
+          <wa-tab slot="nav" panel="clicker" data-i18n="tab.clicker"></wa-tab>
+          <wa-tab slot="nav" panel="macros" data-i18n="tab.macros"></wa-tab>
+        </wa-tab-group>
+      </header>
 
-      <wa-callout variant="danger" class="hidden" id="error" role="alert">
-        <div class="wa-split">
-          <span id="error-text"></span>
-          <wa-button size="s" appearance="plain" id="error-close">
-            <wa-icon name="xmark" library="system" variant="solid" data-i18n-label="error.dismiss"></wa-icon>
-          </wa-button>
-        </div>
-      </wa-callout>
+      <main class="wa-stack">
+        <wa-callout variant="warning" data-dismiss="anticheat">
+          <div class="notice">
+            <span data-i18n="notice.anticheat"></span>
+            <wa-button size="s" appearance="plain">
+              <wa-icon name="xmark" library="system" variant="solid" data-i18n-label="error.dismiss"></wa-icon>
+            </wa-button>
+          </div>
+        </wa-callout>
 
-      <wa-tab-group id="tabs">
-        <wa-tab slot="nav" panel="clicker" data-i18n="tab.clicker"></wa-tab>
-        <wa-tab slot="nav" panel="macros" data-i18n="tab.macros"></wa-tab>
+        <wa-callout variant="danger" class="hidden" id="error" role="alert">
+          <div class="wa-split">
+            <span id="error-text"></span>
+            <wa-button size="s" appearance="plain" id="error-close">
+              <wa-icon name="xmark" library="system" variant="solid" data-i18n-label="error.dismiss"></wa-icon>
+            </wa-button>
+          </div>
+        </wa-callout>
 
-        <wa-tab-panel name="clicker">
-          <div class="wa-stack">
-            <wa-card>
-              <div class="wa-split">
+        <section data-section="clicker">
+          <wa-card class="hero" id="hero">
+            <div class="wa-split">
+              <div class="hero-main wa-cluster wa-gap-m wa-align-items-center">
+                <span class="dot" aria-hidden="true"></span>
                 <div class="wa-stack wa-gap-3xs">
                   <h1 class="status" id="clicker-status" aria-live="polite"></h1>
                   <p class="muted" id="clicker-hotkeys" data-i18n="clicker.hotkeys"></p>
                 </div>
-                <div class="wa-cluster wa-gap-xs">
-                  <wa-button variant="brand" data-action="start" data-i18n="clicker.start"></wa-button>
-                  <wa-button appearance="outlined" data-action="stop" data-i18n="clicker.stop"></wa-button>
-                </div>
               </div>
-            </wa-card>
-
-            <wa-card>
-              <div id="clicker-form"></div>
-              <div class="setting-row">
-                <span class="text">
-                  <span data-i18n="clicker.stopKey"></span>
-                  <small class="muted" data-i18n="clicker.stopKeyHelp"></small>
-                </span>
-                <span class="wa-cluster wa-gap-xs wa-align-items-center">
-                  <kbd id="stop-key"></kbd>
-                  <wa-button size="s" appearance="outlined" id="stop-set" data-i18n="key.set"></wa-button>
-                  <wa-button size="s" appearance="plain" variant="danger" id="stop-clear" data-i18n="key.clear"></wa-button>
-                </span>
+              <div class="hero-actions wa-cluster wa-gap-xs">
+                <wa-button variant="brand" data-action="start" data-i18n="clicker.start"></wa-button>
+                <wa-button appearance="outlined" data-action="stop" data-i18n="clicker.stop"></wa-button>
               </div>
-            </wa-card>
+            </div>
+          </wa-card>
 
-            <p class="muted small setup">
-              <span data-i18n="clicker.setupHint"></span>
-              <wa-button size="s" appearance="plain" variant="brand" data-action="setup" data-i18n="clicker.setup"></wa-button>
-            </p>
-          </div>
-        </wa-tab-panel>
+          <wa-card>
+            <div id="clicker-form"></div>
+            <div class="setting-row">
+              <span class="text">
+                <span data-i18n="clicker.stopKey"></span>
+                <small class="muted" data-i18n="clicker.stopKeyHelp"></small>
+              </span>
+              <span class="wa-cluster wa-gap-xs wa-align-items-center">
+                <kbd id="stop-key"></kbd>
+                <wa-button size="s" appearance="outlined" id="stop-set" data-i18n="key.set"></wa-button>
+                <wa-button size="s" appearance="plain" variant="danger" id="stop-clear" data-i18n="key.clear"></wa-button>
+              </span>
+            </div>
+          </wa-card>
 
-        <wa-tab-panel name="macros">
+          <p class="muted small setup">
+            <span data-i18n="clicker.setupHint"></span>
+            <wa-button size="s" appearance="plain" variant="brand" data-action="setup" data-i18n="clicker.setup"></wa-button>
+          </p>
+        </section>
+
+        <section data-section="macros" hidden>
+          <wa-callout variant="neutral" data-dismiss="privacy">
+            <div class="notice">
+              <span data-i18n="macros.privacy"></span>
+              <wa-button size="s" appearance="plain">
+                <wa-icon name="xmark" library="system" variant="solid" data-i18n-label="error.dismiss"></wa-icon>
+              </wa-button>
+            </div>
+          </wa-callout>
+
           <div class="wa-stack" id="list-view">
             <wa-card>
               <div class="wa-split">
@@ -83,15 +97,6 @@
               </div>
               <p class="status-line" id="macro-status" aria-live="polite"></p>
             </wa-card>
-
-            <wa-callout variant="neutral" data-dismiss="privacy">
-              <div class="notice">
-                <span data-i18n="macros.privacy"></span>
-                <wa-button size="s" appearance="plain">
-                  <wa-icon name="xmark" library="system" variant="solid" data-i18n-label="error.dismiss"></wa-icon>
-                </wa-button>
-              </div>
-            </wa-callout>
 
             <wa-card class="table-card">
               <table>
@@ -155,9 +160,11 @@
               <p class="error" id="ed-error" role="alert"></p>
             </div>
           </wa-card>
-        </wa-tab-panel>
-      </wa-tab-group>
-    </main>
+        </section>
+
+        <p class="muted footer" id="footer"></p>
+      </main>
+    </div>
 
     <wa-dialog id="dialog">
       <p id="dialog-text"></p>
