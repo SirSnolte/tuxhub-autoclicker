@@ -4,6 +4,20 @@ All notable changes are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-12
+
+### Changed
+
+- The page is laid out like every other tuxhub page: a centred column of at
+  most 960 px, with the tabs `Autoclicker` and `Macros` in a top bar that
+  stays in place while the page scrolls. Inside tuxhub the page no longer
+  sticks to the left edge.
+- The anti-cheat notice, errors and the privacy note of the macros sit below
+  the tabs instead of above them.
+- The status card shows a dot that turns green while clicking and red on an
+  error.
+- The page ends with the version (`Autoclicker 0.7.0`).
+
 ## [0.6.0] - 2026-12-08
 
 ### Added
@@ -96,6 +110,9 @@ First public release.
   dialog and notice instead of browser dialogs.
 - Follows the light or dark appearance reported by tuxhub.
 
+[0.7.0]: https://github.com/SirSnolte/tuxhub-autoclicker/releases/tag/v0.7.0
+[0.6.0]: https://github.com/SirSnolte/tuxhub-autoclicker/releases/tag/v0.6.0
+[0.5.0]: https://github.com/SirSnolte/tuxhub-autoclicker/releases/tag/v0.5.0
 [0.4.0]: https://github.com/SirSnolte/tuxhub-autoclicker/releases/tag/v0.4.0
 [0.3.1]: https://github.com/SirSnolte/tuxhub-autoclicker/releases/tag/v0.3.1
 [0.3.0]: https://github.com/SirSnolte/tuxhub-autoclicker/releases/tag/v0.3.0
