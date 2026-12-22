@@ -1,5 +1,4 @@
 use clap::{Parser, Subcommand};
-use serde_json::{Value, json};
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -9,7 +8,7 @@ use tuxhub_autoclicker::device::{Button, Mouse};
 use tuxhub_autoclicker::macros::{self, Macro, Store};
 use tuxhub_autoclicker::player::{Keyboard, PlayStatus, Player};
 use tuxhub_autoclicker::recorder::Recorder;
-use tuxhub_autoclicker::{backup, client, daemon, integration, window};
+use tuxhub_autoclicker::{TOOL, daemon};
 
 /// Autoclicker and input macros for Linux. Works on Wayland and X11. Without
 /// a command, the window opens.
@@ -139,13 +138,9 @@ fn main() {
             }
         }),
         Some(Command::Backup { action }) => run_backup(action),
-        Some(Command::Install { force }) => integration::install(force).map(|dir| {
-            println!("Installed to {}.", dir.display());
-            println!("The Autoclicker is in the application menu.");
-            println!("tuxhub detects this installation automatically.");
-        }),
+        Some(Command::Install { force }) => install(force),
         Some(Command::Uninstall { purge }) => uninstall(purge),
-        None => window::run(),
+        None => TOOL.run_window(),
     };
     if let Err(e) = result {
         eprintln!("Error: {e}");
@@ -162,11 +157,20 @@ fn setup() -> io::Result<()> {
     Ok(())
 }
 
+fn install(force: bool) -> io::Result<()> {
+    let dir = TOOL.install(force)?;
+    TOOL.refresh_at(&dir, false)?;
+    println!("Installed to {}.", dir.display());
+    println!("The Autoclicker is in the application menu.");
+    println!("tuxhub detects this installation automatically.");
+    Ok(())
+}
+
 /// The system files go with the last installation; the shared udev rule
 /// stays for the other tuxhub tools.
 fn uninstall(purge: bool) -> io::Result<()> {
-    let last = !integration::another_installation_remains()?;
-    for path in integration::uninstall(purge)? {
+    let last = !TOOL.another_installation_remains()?;
+    for path in TOOL.uninstall(purge, &[TOOL.data_dir()?.join("macros")])? {
         println!("Removed {}", path.display());
     }
     if last && access::remove_invocation(std::path::Path::new("/")).is_some() {
@@ -182,34 +186,12 @@ fn uninstall(purge: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// Goes through the running service, so that it uses the restored settings
-/// at once, and works on the files directly if none runs.
 fn run_backup(action: BackupAction) -> io::Result<()> {
     let (method, dir, groups) = match action {
         BackupAction::Export { dir, groups } => ("backup.export", dir, groups),
         BackupAction::Import { dir, groups } => ("backup.import", dir, groups),
     };
-    let dir = std::path::absolute(dir)?;
-    if method == "backup.export" && !dir.exists() {
-        backup::create_private_dir(&dir)?;
-    }
-    let params = json!({ "dir": dir, "groups": groups });
-    let result = match client::connect() {
-        Ok(stream) => client::request_on(&stream, method, params)?,
-        Err(_) => daemon::backup_offline(method, &params)?,
-    };
-    if method == "backup.export" {
-        println!("Exported to {}.", dir.display());
-    } else {
-        let applied: Vec<&str> = result["applied"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .collect();
-        println!("Restored: {}", applied.join(", "));
-    }
-    Ok(())
+    TOOL.backup_command(method, &dir, groups, daemon::backup_offline)
 }
 
 fn click(cfg: Config) -> std::io::Result<()> {

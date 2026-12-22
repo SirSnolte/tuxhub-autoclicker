@@ -197,11 +197,7 @@ pub struct Store {
 impl Store {
     /// `$XDG_DATA_HOME/tuxhub-autoclicker/macros`
     pub fn open() -> io::Result<Self> {
-        let base = std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-            .ok_or_else(|| io::Error::other("HOME is not set"))?;
-        let dir = base.join("tuxhub-autoclicker/macros");
+        let dir = crate::TOOL.data_dir()?.join("macros");
         let old = Self::old_dir(&dir);
         if !dir.exists() && old.exists() {
             // A restore was cut off between its two renames.

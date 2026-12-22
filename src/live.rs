@@ -4,10 +4,7 @@
 
 use crate::config::{Config, MAX_INTERVAL_MS, MAX_JITTER_PCT, MAX_LIMIT, MAX_START_DELAY_S};
 use serde_json::{Map, Value, json};
-
-pub const PROTOCOL: u64 = 1;
-/// Id of the tool in tuxhub, the name of the socket.
-pub const TOOL_ID: &str = "autoclicker";
+use tuxhub_tool_kit::{Failure, on_field};
 
 /// Keys of the schema, in the order of the page.
 pub const KEYS: [&str; 7] = [
@@ -19,47 +16,6 @@ pub const KEYS: [&str; 7] = [
     "start_delay_s",
     "record_moves",
 ];
-
-/// A refused request; `field` names the setting it is about.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Failure {
-    pub message: String,
-    pub field: Option<String>,
-}
-
-impl From<String> for Failure {
-    fn from(message: String) -> Self {
-        Self {
-            message,
-            field: None,
-        }
-    }
-}
-
-impl From<&str> for Failure {
-    fn from(message: &str) -> Self {
-        message.to_string().into()
-    }
-}
-
-pub(crate) fn on_field(field: &str, message: impl Into<String>) -> Failure {
-    Failure {
-        message: message.into(),
-        field: Some(field.to_string()),
-    }
-}
-
-/// Answer to `hello`.
-pub fn hello(params: &Value) -> Result<Value, Failure> {
-    match params.get("protocol").and_then(Value::as_u64) {
-        Some(PROTOCOL) => Ok(json!({
-            "protocol": PROTOCOL,
-            "name": "Autoclicker",
-            "version": env!("CARGO_PKG_VERSION"),
-        })),
-        _ => Err(format!("only protocol {PROTOCOL} is supported").into()),
-    }
-}
 
 /// Schema of the basic settings, in German for `de` and in English otherwise.
 pub fn schema(locale: &str) -> Value {
@@ -317,10 +273,10 @@ mod tests {
     #[test]
     fn hello_needs_protocol_1() {
         assert_eq!(
-            hello(&json!({ "protocol": 1 })).unwrap()["protocol"],
+            crate::TOOL.hello(&json!({ "protocol": 1 })).unwrap()["protocol"],
             json!(1)
         );
-        assert!(hello(&json!({ "protocol": 2 })).is_err());
-        assert!(hello(&json!({})).is_err());
+        assert!(crate::TOOL.hello(&json!({ "protocol": 2 })).is_err());
+        assert!(crate::TOOL.hello(&json!({})).is_err());
     }
 }

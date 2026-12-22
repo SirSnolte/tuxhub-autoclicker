@@ -1,13 +1,12 @@
 //! Persistent settings, shared by the service, the window, tuxhub and the
 //! command line. Only the service writes them.
 
-use crate::clicker;
 use crate::macros::safe_trigger;
+use crate::{TOOL, clicker};
 use serde::{Deserialize, Serialize};
 use std::io;
 use std::path::{Path, PathBuf};
-
-pub const APP_DIR: &str = "tuxhub-autoclicker";
+use tuxhub_tool_kit::paths;
 
 /// Settings that tuxhub stored before the tool kept its own. They are
 /// imported once, when the tool has no settings yet.
@@ -41,14 +40,12 @@ impl Default for Config {
 
 impl Config {
     pub fn path() -> io::Result<PathBuf> {
-        Ok(crate::paths::config_home()?
-            .join(APP_DIR)
-            .join("config.json"))
+        Ok(TOOL.config_dir()?.join("config.json"))
     }
 
     /// Loads the configuration. A missing or unreadable file yields the defaults.
     pub fn load() -> Self {
-        match (Self::path(), crate::paths::config_home()) {
+        match (Self::path(), paths::config_home()) {
             (Ok(path), Ok(config)) => Self::load_from(&path, &config.join(HUB_SETTINGS)),
             _ => Self::default(),
         }
