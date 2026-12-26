@@ -34,8 +34,7 @@ const HEREDOC_END: &str = "TUXHUB_AUTOCLICKER_EOF";
 
 /// Shown right before the password dialog of the setup. The interfaces show
 /// their own translation of the `authorizing` status.
-pub const SETUP_NOTICE: &str =
-    "Your system will ask for your password to let Autoclicker click and type for you.";
+pub const SETUP_NOTICE: &str = "Your system will ask for your password so that Autoclicker can click and type for you. After that, every program you run can do so.";
 /// Shown right before the password dialog of `uninstall`.
 pub const REMOVE_NOTICE: &str =
     "Your system will ask for your password to remove the system files of Autoclicker.";
@@ -112,9 +111,11 @@ pub fn setup_invocation(root: &Path) -> Invocation {
 }
 
 /// The `pkexec` call that removes the policy and the helpers, or `None` if
-/// none of them is there. The shared udev rule stays.
+/// none of them is there. The script also removes the shared udev rule unless
+/// Always Online needs it; the helper of an earlier version kept it, so an
+/// outdated one is not run.
 pub fn remove_invocation(root: &Path) -> Option<Invocation> {
-    if under(root, REMOVE_HELPER).is_file() {
+    if holds(root, REMOVE_HELPER, REMOVE_SCRIPT) {
         Some(Invocation {
             args: vec![REMOVE_HELPER.into()],
             stdin: Vec::new(),
@@ -248,7 +249,7 @@ mod tests {
         }
         assert_eq!(
             texts(actions[0], "message").0,
-            Some("Allow Autoclicker to click and type for you")
+            Some("Allow your programs to click and type, so that Autoclicker can do it for you")
         );
     }
 
@@ -277,10 +278,68 @@ mod tests {
         let line = format!("'{}'", UDEV_RULE.trim_end());
         assert!(SETUP_SCRIPT.contains(&line));
         assert!(SETUP_SCRIPT.contains(&format!("rule={UDEV_RULE_PATH}\n")));
-        // The rule is shared with the other tuxhub tools and stays.
-        assert!(!REMOVE_SCRIPT.contains(UDEV_RULE_PATH));
+        assert!(REMOVE_SCRIPT.contains(&format!("rule={UDEV_RULE_PATH}\n")));
         for path in [POLICY_PATH, SETUP_HELPER, REMOVE_HELPER] {
             assert!(REMOVE_SCRIPT.contains(&format!("rm -f {path}\n")), "{path}");
+        }
+    }
+
+    #[test]
+    fn removing_the_access_takes_the_shared_rule_unless_the_other_tool_is_there() {
+        // Runs the real script with its fixed paths moved into a scratch
+        // folder and stand-ins for udevadm and getent.
+        let other_helper = "usr/local/libexec/tuxhub-always-online/x";
+        let other_launcher =
+            "home/.local/share/applications/io.github.sirsnolte.TuxhubAlwaysOnline.desktop";
+        for (name, other, stays) in [
+            ("alone", None, false),
+            ("other-helper", Some(other_helper), true),
+            ("other-launcher", Some(other_launcher), true),
+        ] {
+            let root =
+                std::env::temp_dir().join(format!("tuxhub-ac-rule-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let put = |path: &str, text: &str| {
+                let path = root.join(path.trim_start_matches('/'));
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(&path, text).unwrap();
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            };
+            let r = root.display();
+            put(
+                "bin/udevadm",
+                &format!("#!/bin/sh\necho \"$*\" >>'{r}/udevadm.log'\n"),
+            );
+            put(
+                "bin/getent",
+                &format!(
+                    "#!/bin/sh\n[ \"$*\" = 'passwd 1000' ] && echo 'u:x:1000:1000::{r}/home:/bin/sh'\n"
+                ),
+            );
+            for path in [UDEV_RULE_PATH, POLICY_PATH, SETUP_HELPER, REMOVE_HELPER] {
+                put(path, "");
+            }
+            if let Some(other) = other {
+                put(other, "");
+            }
+            let script = REMOVE_SCRIPT
+                .replace("/usr/local/", &format!("{r}/usr/local/"))
+                .replace("/usr/share/", &format!("{r}/usr/share/"))
+                .replace("/etc/", &format!("{r}/etc/"))
+                .replace("PATH=/usr/sbin", &format!("PATH={r}/bin:/usr/sbin"));
+            let out = Command::new("sh")
+                .args(["-c", &script])
+                .env("PKEXEC_UID", "1000")
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{name}: {out:?}");
+            let there = |path: &str| root.join(path.trim_start_matches('/')).exists();
+            assert_eq!(there(UDEV_RULE_PATH), stays, "{name}");
+            assert!(!there(POLICY_PATH) && !there(HELPER_DIR), "{name}");
+            let log = std::fs::read_to_string(root.join("udevadm.log")).unwrap_or_default();
+            let reloaded = "control --reload-rules\ntrigger --name-match=uinput\n";
+            assert_eq!(log, if stays { "" } else { reloaded }, "{name}");
+            std::fs::remove_dir_all(&root).unwrap();
         }
     }
 
@@ -355,6 +414,10 @@ mod tests {
         let full = remove_invocation(&root).unwrap();
         assert_eq!(full.args, [REMOVE_HELPER]);
         assert!(full.stdin.is_empty());
+
+        // The helper of an earlier version would keep the udev rule.
+        put(&root, REMOVE_HELPER, "#!/bin/sh\nold\n");
+        assert_eq!(remove_invocation(&root), Some(partial));
         std::fs::remove_dir_all(root).unwrap();
     }
 

@@ -17,6 +17,10 @@ All notable changes are documented in this file. The format follows
   pinned to commits.
 - Only your user can read recorded macros. The folder of existing macros is
   closed for other users at the next start.
+- The setup of the input access says that every program you run can click and
+  type afterwards, not only Autoclicker.
+- `uninstall` also removes the shared udev rule, unless Always Online is
+  installed.
 
 ## [0.8.0] - 2026-12-12
 

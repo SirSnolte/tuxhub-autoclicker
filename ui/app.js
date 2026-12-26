@@ -8,7 +8,7 @@ const STRINGS = {
   en: {
     "notice.anticheat":
       "Automated input can violate the terms of service of online games, in particular games with anti-cheat software. Use it at your own risk.",
-    "notice.password": "Your system will ask for your password to let Autoclicker click and type for you.",
+    "notice.password": "Your system will ask for your password so that Autoclicker can click and type for you. After that, every program you run can do so.",
     "tab.clicker": "Autoclicker",
     "tab.macros": "Macros",
     "tab.label": "Sections",
@@ -119,7 +119,7 @@ const STRINGS = {
   de: {
     "notice.anticheat":
       "Automatisierte Eingaben können gegen die Nutzungsbedingungen von Online-Spielen verstoßen, insbesondere bei Spielen mit Anti-Cheat-Software. Die Nutzung erfolgt auf eigenes Risiko.",
-    "notice.password": "Gleich fragt dein System nach deinem Passwort, damit Autoclicker für dich klicken und tippen darf.",
+    "notice.password": "Gleich fragt dein System nach deinem Passwort, damit Autoclicker für dich klicken und tippen kann. Danach kann das jedes Programm, das du startest.",
     "tab.clicker": "Autoclicker",
     "tab.macros": "Makros",
     "tab.label": "Bereiche",

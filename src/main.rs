@@ -166,8 +166,19 @@ fn install(force: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// The system files go with the last installation; the shared udev rule
-/// stays for the other tuxhub tools.
+/// Says so if the shared udev rule is still there, for example because the
+/// other tool that uses it is installed.
+fn report_kept_rule() {
+    if std::path::Path::new(access::UDEV_RULE_PATH).exists() {
+        println!(
+            "Kept {0}: it lets every program you run click and type. \
+             Once no other tuxhub tool needs it, remove it with `sudo rm {0}`.",
+            access::UDEV_RULE_PATH
+        );
+    }
+}
+
+/// The system files go with the last installation.
 fn uninstall(purge: bool) -> io::Result<()> {
     let last = !TOOL.another_installation_remains()?;
     for path in TOOL.uninstall(purge, &[TOOL.data_dir()?.join("macros")])? {
@@ -182,6 +193,9 @@ fn uninstall(purge: bool) -> io::Result<()> {
             ),
             None => {}
         }
+    }
+    if last {
+        report_kept_rule();
     }
     Ok(())
 }

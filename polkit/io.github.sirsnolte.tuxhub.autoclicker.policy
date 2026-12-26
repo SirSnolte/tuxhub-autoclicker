@@ -14,8 +14,8 @@
   <action id="io.github.sirsnolte.tuxhub.autoclicker.input-access">
     <description>Give Autoclicker access to a virtual mouse and keyboard</description>
     <description xml:lang="de">Autoclicker Zugriff auf eine virtuelle Maus und Tastatur geben</description>
-    <message>Allow Autoclicker to click and type for you</message>
-    <message xml:lang="de">Autoclicker erlauben, für dich zu klicken und zu tippen</message>
+    <message>Allow your programs to click and type, so that Autoclicker can do it for you</message>
+    <message xml:lang="de">Deinen Programmen erlauben, zu klicken und zu tippen, damit Autoclicker es für dich tun kann</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

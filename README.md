@@ -87,22 +87,26 @@ installs a udev rule that grants access to the logged-in user
 tools that use uinput). Cancelling the password dialog changes nothing and is
 not an error.
 
+The rule applies to **every program you run**, not only to Autoclicker: each of
+them can then click and type through a virtual device.
+
 The first setup also installs two small helper scripts and a polkit policy,
-so every later password dialog names its purpose (*Allow Autoclicker to click
-and type for you*) instead of showing a raw command:
+so every later password dialog names its purpose instead of showing a raw
+command:
 
 | File | Purpose |
 | --- | --- |
 | `/usr/share/polkit-1/actions/io.github.sirsnolte.tuxhub.autoclicker.policy` | The texts of the password dialogs |
 | `/usr/local/libexec/tuxhub-autoclicker/input-access` | Installs the udev rule and loads `uinput`; takes no arguments |
-| `/usr/local/libexec/tuxhub-autoclicker/remove-access` | Removes the policy and both helpers; takes no arguments |
+| `/usr/local/libexec/tuxhub-autoclicker/remove-access` | Removes the policy, both helpers and, unless Always Online needs it, the udev rule; takes no arguments |
 
 `tuxhub-autoclicker uninstall` removes them again with the last installation
-(asking for the password once) and keeps the shared udev rule. If you
-cancelled that, remove them by hand:
+(asking for the password once). The shared udev rule goes too, unless Always
+Online is installed. If you cancelled that, remove them by hand:
 
 ```bash
 sudo rm -r /usr/share/polkit-1/actions/io.github.sirsnolte.tuxhub.autoclicker.policy /usr/local/libexec/tuxhub-autoclicker
+sudo rm /etc/udev/rules.d/60-tuxhub-uinput.rules   # if no other tuxhub tool needs it
 ```
 
 Recording macros requires read access to `/dev/input`, which members of the
