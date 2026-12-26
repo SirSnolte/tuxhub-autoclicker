@@ -5,7 +5,9 @@
 
 use evdev::KeyCode;
 use serde::{Deserialize, Serialize};
-use std::io;
+use std::fs::Permissions;
+use std::io::{self, Write};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -194,6 +196,28 @@ pub struct Store {
     dir: PathBuf,
 }
 
+/// Creates a folder that only this user can open, or closes an existing one:
+/// a recording holds every key that was pressed.
+fn private_dir(dir: &Path) -> io::Result<()> {
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)?;
+    std::fs::set_permissions(dir, Permissions::from_mode(0o700))
+}
+
+/// Writes a file that only this user can read, also if it already exists.
+fn write_private(path: &Path, content: &str) -> io::Result<()> {
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)?;
+    file.set_permissions(Permissions::from_mode(0o600))?;
+    file.write_all(content.as_bytes())
+}
+
 impl Store {
     /// `$XDG_DATA_HOME/tuxhub-autoclicker/macros`
     pub fn open() -> io::Result<Self> {
@@ -203,7 +227,7 @@ impl Store {
             // A restore was cut off between its two renames.
             std::fs::rename(old, &dir)?;
         }
-        std::fs::create_dir_all(&dir)?;
+        private_dir(&dir)?;
         Ok(Self { dir })
     }
 
@@ -213,7 +237,7 @@ impl Store {
 
     #[cfg(test)]
     pub fn at(dir: PathBuf) -> Self {
-        std::fs::create_dir_all(&dir).unwrap();
+        private_dir(&dir).unwrap();
         Self { dir }
     }
 
@@ -246,7 +270,7 @@ impl Store {
     pub fn save(&self, mut m: Macro) -> Result<Macro, String> {
         m.validate()?;
         let json = serde_json::to_string_pretty(&m).unwrap();
-        std::fs::write(self.path(&m.id)?, json).map_err(|e| e.to_string())?;
+        write_private(&self.path(&m.id)?, &json).map_err(|e| e.to_string())?;
         Ok(m)
     }
 
@@ -269,11 +293,11 @@ impl Store {
                 std::fs::remove_dir_all(left_over)?;
             }
         }
-        let written = std::fs::create_dir(&new).and_then(|()| {
+        let written = private_dir(&new).and_then(|()| {
             macros.iter().try_for_each(|m| {
-                std::fs::write(
-                    new.join(format!("{}.json", m.id)),
-                    serde_json::to_string_pretty(m)?,
+                write_private(
+                    &new.join(format!("{}.json", m.id)),
+                    &serde_json::to_string_pretty(m)?,
                 )
             })
         });
@@ -606,6 +630,37 @@ mod tests {
         assert_eq!(key_name(30), "KEY_A");
         assert_eq!(key_name(0x110), "BTN_LEFT");
         assert!(all_keys().len() > 100);
+    }
+
+    #[test]
+    fn only_the_user_can_read_recorded_macros() {
+        let root = std::env::temp_dir().join(format!("tac-private-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("macros");
+        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        let named = |id: &str| -> Macro {
+            serde_json::from_value(serde_json::json!({ "id": id, "name": id })).unwrap()
+        };
+
+        // Left by an earlier version, readable by every user.
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("old.json");
+        std::fs::write(&old, serde_json::to_string(&named("old")).unwrap()).unwrap();
+        for (path, open) in [(&dir, 0o755), (&old, 0o644)] {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(open)).unwrap();
+        }
+
+        let store = Store::at(dir.clone());
+        assert_eq!(mode(&dir), 0o700);
+        store.save(named("old")).unwrap();
+        store.save(named("new")).unwrap();
+        assert_eq!(mode(&old), 0o600);
+        assert_eq!(mode(&dir.join("new.json")), 0o600);
+
+        store.replace_all(&[named("restored")], || Ok(())).unwrap();
+        assert_eq!(mode(&dir), 0o700);
+        assert_eq!(mode(&dir.join("restored.json")), 0o600);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

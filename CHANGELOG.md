@@ -15,6 +15,8 @@ All notable changes are documented in this file. The format follows
 
 - Updated crates with known vulnerabilities. The build uses GitHub Actions
   pinned to commits.
+- Only your user can read recorded macros. The folder of existing macros is
+  closed for other users at the next start.
 
 ## [0.8.0] - 2026-12-12
 
